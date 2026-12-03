@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'auth_repository.dart';
 import 'core_theme.dart';
 import 'favoritos_provider.dart';
 import 'producto_card.dart';
 import 'producto_model.dart';
 import 'producto_repository.dart';
 
+/// Pantalla principal: catalogo con busqueda por nombre y filtro por categoria.
 class CatalogoScreen extends StatefulWidget {
   const CatalogoScreen({super.key});
 
@@ -47,10 +49,18 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     );
   }
 
+  // Abre el formulario y, al volver, refresca la lista para ver el nuevo
   Future<void> _abrirFormulario() async {
     await Navigator.pushNamed(context, '/nuevo');
     if (!mounted) return;
     setState(() {});
+  }
+
+  // Cierra la sesion y regresa al login sin poder volver atras
+  Future<void> _cerrarSesion() async {
+    await AuthRepository().cerrarSesion();
+    if (!mounted) return;
+    Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
   }
 
   @override
@@ -70,17 +80,19 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
             icon: const Icon(Icons.eco_outlined),
             onPressed: () => Navigator.pushNamed(context, '/consejos'),
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Badge(
-              isLabelVisible: favoritos > 0,
-              label: Text('$favoritos'),
-              child: IconButton(
-                tooltip: 'Favoritos',
-                icon: const Icon(Icons.favorite_border),
-                onPressed: () => Navigator.pushNamed(context, '/favoritos'),
-              ),
+          Badge(
+            isLabelVisible: favoritos > 0,
+            label: Text('$favoritos'),
+            child: IconButton(
+              tooltip: 'Favoritos',
+              icon: const Icon(Icons.favorite_border),
+              onPressed: () => Navigator.pushNamed(context, '/favoritos'),
             ),
+          ),
+          IconButton(
+            tooltip: 'Cerrar sesión',
+            icon: const Icon(Icons.logout),
+            onPressed: _cerrarSesion,
           ),
         ],
       ),
@@ -93,6 +105,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
       ),
       body: Column(
         children: [
+          // Barra de busqueda
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: TextField(
@@ -103,6 +116,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
               ),
             ),
           ),
+          // Filtros de categoria (scroll horizontal)
           SizedBox(
             height: 48,
             child: ListView.separated(
@@ -115,6 +129,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                   _chipCategoria(categorias[index]),
             ),
           ),
+          // Resultados
           Expanded(
             child: productos.isEmpty
                 ? const Center(child: Text('No se encontraron artículos'))
@@ -133,6 +148,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                       return ProductoCard(
                         producto: producto,
                         onTap: () {
+                          // Se manda el producto como argumento de la ruta
                           Navigator.pushNamed(
                             context,
                             '/detalle',
