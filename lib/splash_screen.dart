@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'auth_repository.dart';
 import 'core_theme.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -13,10 +14,19 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, '/catalogo');
-    });
+    _decidirDestino();
+  }
+
+  // Lee la sesion: catalogo si hay usuario, login si no lo hay
+  Future<void> _decidirDestino() async {
+    final esperaMinima = Future.delayed(const Duration(seconds: 2));
+    final usuario = await AuthRepository().cambiosSesion.first;
+    await esperaMinima;
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(
+      context,
+      usuario != null ? '/catalogo' : '/login',
+    );
   }
 
   @override
