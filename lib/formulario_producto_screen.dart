@@ -24,6 +24,7 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
   String? _categoria;
   String? _estado;
   String? error;
+  bool _guardando = false; // true mientras se sube a Firestore
 
   @override
   void dispose() {
@@ -69,7 +70,7 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
     return null;
   }
 
-  void _guardar() {
+  Future<void> _guardar() async {
     final mensaje = _validar();
     if (mensaje != null) {
       setState(() => error = mensaje);
@@ -77,7 +78,7 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
     }
 
     final producto = Producto(
-      id: _repo.siguienteId(),
+      id: '', // vacio: Firestore le pone el id al guardarlo
       // uid del usuario con sesion abierta = dueño del producto
       ownerId: AuthRepository().usuarioActual?.uid ?? '',
       nombre: _nombreCtrl.text.trim(),
@@ -89,7 +90,23 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
       contacto: _contactoCtrl.text.trim(),
       rutaImagen: '',
     );
-    _repo.agregar(producto);
+
+    setState(() {
+      _guardando = true;
+      error = null;
+    });
+
+    try {
+      await _repo.crear(producto);
+    } catch (e) {
+      // Sin internet o sin permiso: se avisa y se queda en el formulario
+      if (!mounted) return;
+      setState(() {
+        _guardando = false;
+        error = 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.';
+      });
+      return;
+    }
 
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -207,9 +224,16 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
               ],
               const SizedBox(height: AppSpacing.lg),
               ElevatedButton.icon(
-                onPressed: _guardar,
-                icon: const Icon(Icons.save),
-                label: const Text('Guardar artículo'),
+                // Se desactiva mientras guarda para no subirlo dos veces
+                onPressed: _guardando ? null : _guardar,
+                icon: _guardando
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save),
+                label: Text(_guardando ? 'Guardando...' : 'Guardar artículo'),
               ),
             ],
           ),

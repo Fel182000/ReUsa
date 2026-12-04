@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Coleccion de productos de ReUsa Tolcayuca
+    match /productos/{productoId} {
+
+      // Ver productos: cualquier usuario con sesion iniciada
+      allow read: if request.auth != null;
+
+      // Publicar: solo con sesion y poniendose a si mismo como dueño
+      allow create: if request.auth != null
+                    && request.resource.data.ownerId == request.auth.uid;
+
+      // Editar: solo el dueño, y no puede cambiar el dueño
+      allow update: if request.auth != null
+                    && resource.data.ownerId == request.auth.uid
+                    && request.resource.data.ownerId == request.auth.uid;
+
+      // Eliminar: solo el dueño
+      allow delete: if request.auth != null
+                    && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}

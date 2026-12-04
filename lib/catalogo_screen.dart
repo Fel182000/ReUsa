@@ -21,9 +21,24 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
   String _busqueda = '';
   String _categoria = 'Todas';
 
-  List<Producto> get _productosFiltrados {
-    return _repo
-        .obtenerProductos()
+  // La "promesa" de los productos que vienen de Firestore
+  late Future<List<Producto>> _futuroProductos;
+
+  @override
+  void initState() {
+    super.initState();
+    _futuroProductos = _repo.obtenerProductos();
+  }
+
+  // Pide (otra vez) los productos a Firestore
+  void _cargar() {
+    setState(() {
+      _futuroProductos = _repo.obtenerProductos();
+    });
+  }
+
+  List<Producto> _filtrar(List<Producto> todos) {
+    return todos
         .where(
           (p) =>
               p.nombre.toLowerCase().contains(_busqueda.toLowerCase().trim()),
@@ -53,7 +68,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
   Future<void> _abrirFormulario() async {
     await Navigator.pushNamed(context, '/nuevo');
     if (!mounted) return;
-    setState(() {});
+    _cargar();
   }
 
   // Cierra la sesion y regresa al login sin poder volver atras
@@ -65,7 +80,6 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final productos = _productosFiltrados;
     final favoritos = context.watch<FavoritosProvider>().cantidad;
 
     return Scaffold(
@@ -129,37 +143,130 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                   _chipCategoria(categorias[index]),
             ),
           ),
-          // Resultados
+          // Resultados: cargando, error, vacio o la cuadricula
           Expanded(
-            child: productos.isEmpty
-                ? const Center(child: Text('No se encontraron artículos'))
-                : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: 0.7,
-                        ),
-                    itemCount: productos.length,
-                    itemBuilder: (context, index) {
-                      final producto = productos[index];
-                      return ProductoCard(
-                        producto: producto,
-                        onTap: () {
-                          // Se manda el producto como argumento de la ruta
-                          Navigator.pushNamed(
-                            context,
-                            '/detalle',
-                            arguments: producto,
-                          );
-                        },
-                      );
-                    },
-                  ),
+            child: FutureBuilder<List<Producto>>(
+              future: _futuroProductos,
+              builder: (context, snapshot) {
+                // 1) Todavia no llegan los datos: ruedita de carga
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                // 2) Algo fallo (sin internet, permisos...): mensaje + Reintentar
+                if (snapshot.hasError) {
+                  return _mensajeError();
+                }
+
+                final todos = snapshot.data ?? [];
+
+                // 3) No hay ningun producto publicado
+                if (todos.isEmpty) {
+                  return _mensajeVacio(
+                    Icons.inventory_2_outlined,
+                    'Aún no hay artículos publicados',
+                    'Toca "Publicar" para subir el primero.',
+                  );
+                }
+
+                // 4) Hay productos, pero ninguno coincide con la busqueda
+                final productos = _filtrar(todos);
+                if (productos.isEmpty) {
+                  return _mensajeVacio(
+                    Icons.search_off,
+                    'No se encontraron artículos',
+                    'Prueba con otra palabra o categoría.',
+                  );
+                }
+
+                return _cuadricula(productos);
+              },
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _cuadricula(List<Producto> productos) {
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 0.7,
+      ),
+      itemCount: productos.length,
+      itemBuilder: (context, index) {
+        final producto = productos[index];
+        return ProductoCard(
+          producto: producto,
+          onTap: () async {
+            // Se manda el producto como argumento de la ruta
+            await Navigator.pushNamed(
+              context,
+              '/detalle',
+              arguments: producto,
+            );
+            // Al volver se recarga por si se edito o elimino
+            if (!mounted) return;
+            _cargar();
+          },
+        );
+      },
+    );
+  }
+
+  Widget _mensajeError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off, size: 72, color: Colors.redAccent),
+            const SizedBox(height: AppSpacing.md),
+            const Text(
+              'No se pudieron cargar los artículos',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            const Text(
+              'Revisa tu conexión a internet e intenta de nuevo.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            ElevatedButton.icon(
+              onPressed: _cargar,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Reintentar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _mensajeVacio(IconData icono, String titulo, String detalle) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icono, size: 72, color: AppColors.primarioClaro),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              titulo,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(detalle, textAlign: TextAlign.center),
+          ],
+        ),
       ),
     );
   }

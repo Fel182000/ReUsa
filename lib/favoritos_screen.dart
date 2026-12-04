@@ -7,29 +7,56 @@ import 'favoritos_provider.dart';
 import 'producto_model.dart';
 import 'producto_repository.dart';
 
-class FavoritosScreen extends StatelessWidget {
+class FavoritosScreen extends StatefulWidget {
   const FavoritosScreen({super.key});
+
+  @override
+  State<FavoritosScreen> createState() => _FavoritosScreenState();
+}
+
+class _FavoritosScreenState extends State<FavoritosScreen> {
+  // Los productos se piden a Firestore una vez al abrir la pantalla
+  late Future<List<Producto>> _futuroProductos;
+
+  @override
+  void initState() {
+    super.initState();
+    _futuroProductos = ProductoRepository().obtenerProductos();
+  }
 
   @override
   Widget build(BuildContext context) {
     final favoritos = context.watch<FavoritosProvider>();
-    final productos = ProductoRepository()
-        .obtenerProductos()
-        .where((p) => favoritos.esFavorito(p.id))
-        .toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mis favoritos')),
-      body: productos.isEmpty
-          ? _vacio(context)
-          : ListView.separated(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              itemCount: productos.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: AppSpacing.sm),
-              itemBuilder: (context, index) =>
-                  _item(context, productos[index]),
-            ),
+      body: FutureBuilder<List<Producto>>(
+        future: _futuroProductos,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('No se pudieron cargar tus favoritos'),
+            );
+          }
+
+          final productos = (snapshot.data ?? [])
+              .where((p) => favoritos.esFavorito(p.id))
+              .toList();
+
+          if (productos.isEmpty) return _vacio(context);
+
+          return ListView.separated(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            itemCount: productos.length,
+            separatorBuilder: (context, index) =>
+                const SizedBox(height: AppSpacing.sm),
+            itemBuilder: (context, index) => _item(context, productos[index]),
+          );
+        },
+      ),
     );
   }
 
