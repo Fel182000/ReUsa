@@ -3,7 +3,8 @@ import 'producto_model.dart';
 class ProductoRepository {
   static final List<Producto> _productos = [
     const Producto(
-      id: 1,
+      id: '1',
+      ownerId: 'reusa',
       nombre: 'Chamarra de mezclilla',
       precio: 180,
       categoria: 'Ropa',
@@ -15,7 +16,8 @@ class ProductoRepository {
       rutaImagen: 'img/productos/chamarra.jpg',
     ),
     const Producto(
-      id: 2,
+      id: '2',
+      ownerId: 'reusa',
       nombre: 'Vestido floral',
       precio: 120,
       categoria: 'Ropa',
@@ -26,7 +28,8 @@ class ProductoRepository {
       rutaImagen: 'img/productos/vestido.jpg',
     ),
     const Producto(
-      id: 3,
+      id: '3',
+      ownerId: 'reusa',
       nombre: 'Silla de madera',
       precio: 250,
       categoria: 'Muebles',
@@ -38,7 +41,8 @@ class ProductoRepository {
       rutaImagen: 'img/productos/silla.jpg',
     ),
     const Producto(
-      id: 4,
+      id: '4',
+      ownerId: 'reusa',
       nombre: 'Mesa de centro',
       precio: 400,
       categoria: 'Muebles',
@@ -50,7 +54,8 @@ class ProductoRepository {
       rutaImagen: 'img/productos/mesa.jpg',
     ),
     const Producto(
-      id: 5,
+      id: '5',
+      ownerId: 'reusa',
       nombre: 'Espejo con marco',
       precio: 150,
       categoria: 'Decoración',
@@ -61,7 +66,8 @@ class ProductoRepository {
       rutaImagen: 'img/productos/espejo.jpg',
     ),
     const Producto(
-      id: 6,
+      id: '6',
+      ownerId: 'reusa',
       nombre: 'Maceta de barro',
       precio: 60,
       categoria: 'Decoración',
@@ -72,7 +78,8 @@ class ProductoRepository {
       rutaImagen: 'img/productos/maceta.jpg',
     ),
     const Producto(
-      id: 7,
+      id: '7',
+      ownerId: 'reusa',
       nombre: 'Juego de vasos',
       precio: 90,
       categoria: 'Hogar',
@@ -83,7 +90,8 @@ class ProductoRepository {
       rutaImagen: 'img/productos/vasos.jpg',
     ),
     const Producto(
-      id: 8,
+      id: '8',
+      ownerId: 'reusa',
       nombre: 'Licuadora',
       precio: 200,
       categoria: 'Hogar',
@@ -99,9 +107,10 @@ class ProductoRepository {
     return _productos;
   }
 
-  int siguienteId() {
-    if (_productos.isEmpty) return 1;
-    return _productos.map((p) => p.id).reduce((a, b) => a > b ? a : b) + 1;
+  // Temporal: el id ahora es texto. Con Firestore (tarea 2) este metodo se va,
+  // porque Firestore crea el id solito.
+  String siguienteId() {
+    return DateTime.now().millisecondsSinceEpoch.toString();
   }
 
   void agregar(Producto producto) {

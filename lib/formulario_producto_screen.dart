@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'auth_repository.dart';
 import 'core_theme.dart';
 import 'producto_model.dart';
 import 'producto_repository.dart';
@@ -77,6 +78,8 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
 
     final producto = Producto(
       id: _repo.siguienteId(),
+      // uid del usuario con sesion abierta = dueño del producto
+      ownerId: AuthRepository().usuarioActual?.uid ?? '',
       nombre: _nombreCtrl.text.trim(),
       precio: double.parse(_precioCtrl.text.trim()),
       categoria: _categoria!,

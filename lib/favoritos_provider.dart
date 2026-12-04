@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
 class FavoritosProvider extends ChangeNotifier {
-  final Set<int> _ids = {};
+  final Set<String> _ids = {};
 
   int get cantidad => _ids.length;
 
-  bool esFavorito(int id) => _ids.contains(id);
+  bool esFavorito(String id) => _ids.contains(id);
 
-  void alternar(int id) {
+  void alternar(String id) {
     if (!_ids.remove(id)) {
       _ids.add(id);
     }
