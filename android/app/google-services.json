@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "67688722601",
+    "project_id": "reusa-8b377",
+    "storage_bucket": "reusa-8b377.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:67688722601:android:abf2c07843a4ee000bf9b8",
+        "android_client_info": {
+          "package_name": "com.example.reusa"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCqqkHYyQBmIc9FZcOkFYLyJubT0vj38HI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
