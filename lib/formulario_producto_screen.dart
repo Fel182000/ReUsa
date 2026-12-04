@@ -26,6 +26,33 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
   String? error;
   bool _guardando = false; // true mientras se sube a Firestore
 
+  // Si llega un producto por argumentos, estamos EDITANDO; si no, CREANDO
+  Producto? _original;
+  bool _yaLeiArgumentos = false;
+
+  bool get _esEdicion => _original != null;
+
+  // Se ejecuta antes del primer build: aqui si se pueden leer los argumentos
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_yaLeiArgumentos) return;
+    _yaLeiArgumentos = true;
+
+    final argumento = ModalRoute.of(context)?.settings.arguments;
+    if (argumento is Producto) {
+      _original = argumento;
+      // Prellenar los campos con los datos actuales
+      _nombreCtrl.text = argumento.nombre;
+      _precioCtrl.text = argumento.precio.toStringAsFixed(2);
+      _descripcionCtrl.text = argumento.descripcion;
+      _zonaCtrl.text = argumento.zona;
+      _contactoCtrl.text = argumento.contacto;
+      _categoria = argumento.categoria;
+      _estado = argumento.estado;
+    }
+  }
+
   @override
   void dispose() {
     _nombreCtrl.dispose();
@@ -78,9 +105,10 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
     }
 
     final producto = Producto(
-      id: '', // vacio: Firestore le pone el id al guardarlo
-      // uid del usuario con sesion abierta = dueño del producto
-      ownerId: AuthRepository().usuarioActual?.uid ?? '',
+      // Editando: se conserva el id. Creando: vacio y Firestore pone uno
+      id: _original?.id ?? '',
+      // Editando: se conserva el dueño. Creando: el usuario con sesion
+      ownerId: _original?.ownerId ?? AuthRepository().usuarioActual?.uid ?? '',
       nombre: _nombreCtrl.text.trim(),
       precio: double.parse(_precioCtrl.text.trim()),
       categoria: _categoria!,
@@ -88,7 +116,7 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
       descripcion: _descripcionCtrl.text.trim(),
       zona: _zonaCtrl.text.trim(),
       contacto: _contactoCtrl.text.trim(),
-      rutaImagen: '',
+      rutaImagen: _original?.rutaImagen ?? '',
     );
 
     setState(() {
@@ -97,7 +125,11 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
     });
 
     try {
-      await _repo.crear(producto);
+      if (_esEdicion) {
+        await _repo.actualizar(producto);
+      } else {
+        await _repo.crear(producto);
+      }
     } catch (e) {
       // Sin internet o sin permiso: se avisa y se queda en el formulario
       if (!mounted) return;
@@ -109,9 +141,11 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
     }
 
     if (!mounted) return;
+    final texto = _esEdicion ? 'actualizado' : 'registrado';
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('${producto.nombre} registrado')));
-    Navigator.pop(context);
+        .showSnackBar(SnackBar(content: Text('${producto.nombre} $texto')));
+    // Se regresa "true" para avisar que si se guardo algo
+    Navigator.pop(context, true);
   }
 
   Widget _chipOpcion(
@@ -143,7 +177,9 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
     final categoriasReales = categorias.where((c) => c != 'Todas').toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Registrar artículo')),
+      appBar: AppBar(
+        title: Text(_esEdicion ? 'Editar artículo' : 'Registrar artículo'),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -233,7 +269,11 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.save),
-                label: Text(_guardando ? 'Guardando...' : 'Guardar artículo'),
+                label: Text(
+                  _guardando
+                      ? 'Guardando...'
+                      : (_esEdicion ? 'Guardar cambios' : 'Guardar artículo'),
+                ),
               ),
             ],
           ),
