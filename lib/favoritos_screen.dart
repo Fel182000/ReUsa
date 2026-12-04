@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'articulo_image.dart';
 import 'core_theme.dart';
 import 'custom_button.dart';
 import 'favoritos_provider.dart';
@@ -73,16 +74,10 @@ class _FavoritosScreenState extends State<FavoritosScreen> {
           child: SizedBox(
             width: 56,
             height: 56,
-            child: Image.asset(
-              producto.rutaImagen,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => ColoredBox(
-                color: AppColors.primarioClaro,
-                child: Icon(
-                  iconoDeCategoria(producto.categoria),
-                  color: AppColors.primario,
-                ),
-              ),
+            child: ArticuloImage(
+              ruta: producto.rutaImagen,
+              categoria: producto.categoria,
+              tamanoIcono: 24,
             ),
           ),
         ),

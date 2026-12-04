@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'articulo_image.dart';
 import 'core_theme.dart';
 import 'favoritos_provider.dart';
 import 'producto_model.dart';
@@ -101,20 +102,9 @@ class ProductoCard extends StatelessWidget {
   }
 
   Widget _foto() {
-    return Image.asset(
-      producto.rutaImagen,
-      fit: BoxFit.cover,
-      excludeFromSemantics: true,
-      errorBuilder: (context, error, stackTrace) => ColoredBox(
-        color: AppColors.primarioClaro,
-        child: Center(
-          child: Icon(
-            iconoDeCategoria(producto.categoria),
-            size: 48,
-            color: AppColors.primario,
-          ),
-        ),
-      ),
+    return ArticuloImage(
+      ruta: producto.rutaImagen,
+      categoria: producto.categoria,
     );
   }
 }

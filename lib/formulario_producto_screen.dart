@@ -1,7 +1,12 @@
-import 'package:flutter/material.dart';
+import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import 'articulo_image.dart';
 import 'auth_repository.dart';
 import 'core_theme.dart';
+import 'imagen_service.dart';
 import 'producto_model.dart';
 import 'producto_repository.dart';
 
@@ -25,6 +30,10 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
   String? _estado;
   String? error;
   bool _guardando = false; // true mientras se sube a Firestore
+
+  // Foto nueva elegida de la galeria (todavia no subida)
+  Uint8List? _bytesFoto;
+  String _nombreFoto = 'foto.jpg';
 
   // Si llega un producto por argumentos, estamos EDITANDO; si no, CREANDO
   Producto? _original;
@@ -97,11 +106,49 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
     return null;
   }
 
+  // Abre la galeria para elegir una foto
+  Future<void> _elegirFoto() async {
+    final archivo = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200, // se reduce para que suba mas rapido
+      imageQuality: 80,
+    );
+    if (archivo == null) return; // cancelo
+
+    final bytes = await archivo.readAsBytes();
+    setState(() {
+      _bytesFoto = bytes;
+      _nombreFoto = archivo.name;
+      error = null;
+    });
+  }
+
   Future<void> _guardar() async {
     final mensaje = _validar();
     if (mensaje != null) {
       setState(() => error = mensaje);
       return;
+    }
+
+    setState(() {
+      _guardando = true;
+      error = null;
+    });
+
+    // 1) Si eligio foto nueva, se sube a Cloudinary y se obtiene su URL.
+    //    Si no, se conserva la que ya tenia (o vacia si es nuevo).
+    String rutaImagen = _original?.rutaImagen ?? '';
+    if (_bytesFoto != null) {
+      try {
+        rutaImagen = await ImagenService().subirImagen(_bytesFoto!, _nombreFoto);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _guardando = false;
+          error = 'No se pudo subir la foto. Revisa tu conexión.';
+        });
+        return;
+      }
     }
 
     final producto = Producto(
@@ -116,14 +163,10 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
       descripcion: _descripcionCtrl.text.trim(),
       zona: _zonaCtrl.text.trim(),
       contacto: _contactoCtrl.text.trim(),
-      rutaImagen: _original?.rutaImagen ?? '',
+      rutaImagen: rutaImagen,
     );
 
-    setState(() {
-      _guardando = true;
-      error = null;
-    });
-
+    // 2) Se guarda el producto en Firestore
     try {
       if (_esEdicion) {
         await _repo.actualizar(producto);
@@ -146,6 +189,37 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
         .showSnackBar(SnackBar(content: Text('${producto.nombre} $texto')));
     // Se regresa "true" para avisar que si se guardo algo
     Navigator.pop(context, true);
+  }
+
+  // Vista previa de la foto + boton para elegirla
+  Widget _seccionFoto() {
+    Widget vista;
+    if (_bytesFoto != null) {
+      // Foto recien elegida
+      vista = Image.memory(_bytesFoto!, fit: BoxFit.cover);
+    } else {
+      // Foto que ya tenia (al editar) o icono si no tiene
+      vista = ArticuloImage(
+        ruta: _original?.rutaImagen ?? '',
+        categoria: _categoria ?? '',
+        tamanoIcono: 56,
+      );
+    }
+
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: SizedBox(width: 160, height: 160, child: vista),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        OutlinedButton.icon(
+          onPressed: _guardando ? null : _elegirFoto,
+          icon: const Icon(Icons.photo_library_outlined),
+          label: Text(_bytesFoto == null ? 'Elegir foto' : 'Cambiar foto'),
+        ),
+      ],
+    );
   }
 
   Widget _chipOpcion(
@@ -186,6 +260,8 @@ class _FormularioProductoScreenState extends State<FormularioProductoScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _seccionFoto(),
+              const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: _nombreCtrl,
                 decoration: const InputDecoration(labelText: 'Nombre'),

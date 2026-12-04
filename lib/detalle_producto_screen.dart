@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'articulo_image.dart';
 import 'auth_repository.dart';
 import 'core_theme.dart';
 import 'custom_button.dart';
@@ -32,25 +33,12 @@ class DetalleProductoScreen extends StatelessWidget {
               Center(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(20),
-                  child: Image.asset(
-                    producto.rutaImagen,
+                  child: ArticuloImage(
+                    ruta: producto.rutaImagen,
+                    categoria: producto.categoria,
                     width: 220,
                     height: 220,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => SizedBox(
-                      width: 220,
-                      height: 220,
-                      child: ColoredBox(
-                        color: AppColors.primarioClaro,
-                        child: Center(
-                          child: Icon(
-                            iconoDeCategoria(producto.categoria),
-                            size: 72,
-                            color: AppColors.primario,
-                          ),
-                        ),
-                      ),
-                    ),
+                    tamanoIcono: 72,
                   ),
                 ),
               ),
