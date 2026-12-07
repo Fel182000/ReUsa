@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 
 import 'articulo_image.dart';
 import 'auth_repository.dart';
+import 'carrito_badge.dart';
+import 'carrito_provider.dart';
+import 'compartir_articulo.dart';
 import 'core_theme.dart';
 import 'custom_button.dart';
 import 'favoritos_provider.dart';
@@ -18,12 +21,23 @@ class DetalleProductoScreen extends StatelessWidget {
     final esFavorito = context.watch<FavoritosProvider>().esFavorito(
       producto.id,
     );
+    final enCarrito = context.watch<CarritoProvider>().contiene(producto.id);
     // Solo el dueño (ownerId igual al uid de la sesion) puede editar/eliminar
     final uid = AuthRepository().usuarioActual?.uid;
     final esDueno = uid != null && uid == producto.ownerId;
 
     return Scaffold(
-      appBar: AppBar(title: Text(producto.nombre)),
+      appBar: AppBar(
+        title: Text(producto.nombre),
+        actions: [
+          const CarritoBadge(),
+          IconButton(
+            tooltip: 'Compartir',
+            icon: const Icon(Icons.share_outlined),
+            onPressed: () => compartirArticulo(context, producto),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -102,18 +116,23 @@ class DetalleProductoScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
               CustomButton(
-                onPressed: () {
-                  context.read<FavoritosProvider>().alternar(producto.id);
-                  _aviso(
-                    context,
-                    esFavorito
-                        ? '${producto.nombre} quitado de favoritos'
-                        : '${producto.nombre} guardado en favoritos',
-                  );
-                },
+                onPressed: () => _alternarFavorito(context, producto, esFavorito),
                 icono: esFavorito ? Icons.favorite : Icons.favorite_border,
                 texto: esFavorito ? 'En favoritos' : 'Guardar en favoritos',
               ),
+              // El dueño no puede comprar su propio artículo
+              if (!esDueno) ...[
+                const SizedBox(height: AppSpacing.sm),
+                CustomButton(
+                  secundario: enCarrito,
+                  onPressed: () =>
+                      _alternarCarrito(context, producto, enCarrito),
+                  icono: enCarrito
+                      ? Icons.remove_shopping_cart_outlined
+                      : Icons.add_shopping_cart,
+                  texto: enCarrito ? 'Quitar del carrito' : 'Agregar al carrito',
+                ),
+              ],
               // Botones solo para el dueño del producto
               if (esDueno) ...[
                 const SizedBox(height: AppSpacing.sm),
@@ -146,6 +165,45 @@ class DetalleProductoScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  // Marca o desmarca el favorito. Si no se pudo guardar en Firestore,
+  // el provider lo deshace y aqui se le avisa al usuario.
+  Future<void> _alternarFavorito(
+    BuildContext context,
+    Producto producto,
+    bool eraFavorito,
+  ) async {
+    final guardado = await context.read<FavoritosProvider>().alternar(
+      producto.id,
+    );
+    if (!context.mounted) return;
+    if (!guardado) {
+      _aviso(context, 'No se pudo actualizar tus favoritos. Revisa tu conexión.');
+      return;
+    }
+    _aviso(
+      context,
+      eraFavorito
+          ? '${producto.nombre} quitado de favoritos'
+          : '${producto.nombre} guardado en favoritos',
+    );
+  }
+
+  // Agrega o quita el articulo del carrito
+  void _alternarCarrito(
+    BuildContext context,
+    Producto producto,
+    bool enCarrito,
+  ) {
+    final carrito = context.read<CarritoProvider>();
+    if (enCarrito) {
+      carrito.quitar(producto.id);
+      _aviso(context, '${producto.nombre} quitado del carrito');
+    } else {
+      carrito.agregar(producto);
+      _aviso(context, '${producto.nombre} agregado al carrito');
+    }
   }
 
   // Abre el formulario con el producto para editarlo.
@@ -205,6 +263,8 @@ class DetalleProductoScreen extends StatelessWidget {
     if (favoritos.esFavorito(producto.id)) {
       favoritos.alternar(producto.id);
     }
+    // Y del carrito, si estaba ahi
+    context.read<CarritoProvider>().quitar(producto.id);
     _aviso(context, '${producto.nombre} eliminado');
     Navigator.pop(context); // regresa al catalogo
   }

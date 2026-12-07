@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'auth_repository.dart';
+import 'carrito_badge.dart';
+import 'carrito_provider.dart';
 import 'core_theme.dart';
 import 'favoritos_provider.dart';
+import 'filtros_catalogo.dart';
 import 'producto_card.dart';
 import 'producto_model.dart';
 import 'producto_repository.dart';
 
-/// Pantalla principal: catalogo con busqueda por nombre y filtro por categoria.
+/// Pantalla principal: catalogo con busqueda por nombre y filtros por
+/// categoria, precio y estado.
 class CatalogoScreen extends StatefulWidget {
   const CatalogoScreen({super.key});
 
@@ -21,19 +25,36 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
   String _busqueda = '';
   String _categoria = 'Todas';
 
+  // Filtros de precio y estado (hoja que se abre con el boton de filtros)
+  FiltrosCatalogo _filtros = const FiltrosCatalogo();
+  double _precioTope = 500; // maximo del control deslizante de precio
+
   // La "promesa" de los productos que vienen de Firestore
   late Future<List<Producto>> _futuroProductos;
 
   @override
   void initState() {
     super.initState();
-    _futuroProductos = _repo.obtenerProductos();
+    _futuroProductos = _cargarProductos();
+    // Los favoritos del usuario se piden a Firestore al entrar al catalogo.
+    // Se hace despues del primer dibujado para no avisar a los widgets
+    // mientras se estan construyendo.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<FavoritosProvider>().cargar();
+    });
+  }
+
+  // Descarga los productos y calcula el precio maximo para el filtro
+  Future<List<Producto>> _cargarProductos() async {
+    final lista = await _repo.obtenerProductos();
+    _precioTope = calcularPrecioTope(lista);
+    return lista;
   }
 
   // Pide (otra vez) los productos a Firestore
   void _cargar() {
     setState(() {
-      _futuroProductos = _repo.obtenerProductos();
+      _futuroProductos = _cargarProductos();
     });
   }
 
@@ -44,7 +65,19 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
               p.nombre.toLowerCase().contains(_busqueda.toLowerCase().trim()),
         )
         .where((p) => _categoria == 'Todas' || p.categoria == _categoria)
+        .where(_filtros.aplica)
         .toList();
+  }
+
+  // Abre la hoja de filtros y guarda lo que el usuario elija
+  Future<void> _abrirFiltros() async {
+    final nuevos = await mostrarFiltrosCatalogo(
+      context,
+      filtros: _filtros,
+      precioTope: _precioTope,
+    );
+    if (nuevos == null || !mounted) return;
+    setState(() => _filtros = nuevos);
   }
 
   Widget _chipCategoria(String texto) {
@@ -75,6 +108,9 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
   Future<void> _cerrarSesion() async {
     await AuthRepository().cerrarSesion();
     if (!mounted) return;
+    // Lo de este usuario no debe verlo quien entre despues
+    context.read<FavoritosProvider>().limpiar();
+    context.read<CarritoProvider>().vaciar();
     Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
   }
 
@@ -89,11 +125,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Consejos',
-            icon: const Icon(Icons.eco_outlined),
-            onPressed: () => Navigator.pushNamed(context, '/consejos'),
-          ),
+          const CarritoBadge(),
           Badge(
             isLabelVisible: favoritos > 0,
             label: Text('$favoritos'),
@@ -103,10 +135,39 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
               onPressed: () => Navigator.pushNamed(context, '/favoritos'),
             ),
           ),
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            icon: const Icon(Icons.logout),
-            onPressed: _cerrarSesion,
+          // "Consejos" y "Cerrar sesión" pasaron a este menú para que
+          // la barra no quede saturada con el carrito
+          PopupMenuButton<String>(
+            tooltip: 'Más opciones',
+            onSelected: (opcion) {
+              if (opcion == 'consejos') {
+                Navigator.pushNamed(context, '/consejos');
+              } else if (opcion == 'salir') {
+                _cerrarSesion();
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'consejos',
+                child: Row(
+                  children: [
+                    Icon(Icons.eco_outlined),
+                    SizedBox(width: AppSpacing.sm),
+                    Text('Consejos de reciclaje'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'salir',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout),
+                    SizedBox(width: AppSpacing.sm),
+                    Text('Cerrar sesión'),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -119,15 +180,31 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
       ),
       body: Column(
         children: [
-          // Barra de busqueda
+          // Barra de busqueda + boton de filtros (precio y estado)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: TextField(
-              onChanged: (valor) => setState(() => _busqueda = valor),
-              decoration: const InputDecoration(
-                hintText: 'Buscar artículo...',
-                prefixIcon: Icon(Icons.search),
-              ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    onChanged: (valor) => setState(() => _busqueda = valor),
+                    decoration: const InputDecoration(
+                      hintText: 'Buscar artículo...',
+                      prefixIcon: Icon(Icons.search),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                // El puntito avisa que hay filtros puestos
+                Badge(
+                  isLabelVisible: _filtros.activo,
+                  child: IconButton.filledTonal(
+                    tooltip: 'Filtrar por precio y estado',
+                    icon: const Icon(Icons.tune),
+                    onPressed: _abrirFiltros,
+                  ),
+                ),
+              ],
             ),
           ),
           // Filtros de categoria (scroll horizontal)
@@ -175,7 +252,16 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                   return _mensajeVacio(
                     Icons.search_off,
                     'No se encontraron artículos',
-                    'Prueba con otra palabra o categoría.',
+                    'Prueba con otra palabra, categoría o filtro.',
+                    accion: _filtros.activo
+                        ? TextButton.icon(
+                            onPressed: () => setState(
+                              () => _filtros = const FiltrosCatalogo(),
+                            ),
+                            icon: const Icon(Icons.filter_alt_off_outlined),
+                            label: const Text('Quitar filtros'),
+                          )
+                        : null,
                   );
                 }
 
@@ -249,7 +335,12 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     );
   }
 
-  Widget _mensajeVacio(IconData icono, String titulo, String detalle) {
+  Widget _mensajeVacio(
+    IconData icono,
+    String titulo,
+    String detalle, {
+    Widget? accion,
+  }) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -265,6 +356,10 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(detalle, textAlign: TextAlign.center),
+            if (accion != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              accion,
+            ],
           ],
         ),
       ),

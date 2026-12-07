@@ -38,9 +38,7 @@ class ProductoCard extends StatelessWidget {
                     top: 8,
                     right: 8,
                     child: GestureDetector(
-                      onTap: () => context
-                          .read<FavoritosProvider>()
-                          .alternar(producto.id),
+                      onTap: () => _alternarFavorito(context),
                       child: CircleAvatar(
                         radius: 16,
                         backgroundColor: Colors.white,
@@ -99,6 +97,21 @@ class ProductoCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  // Marca o desmarca el favorito; si no se pudo guardar, avisa al usuario
+  Future<void> _alternarFavorito(BuildContext context) async {
+    final guardado = await context.read<FavoritosProvider>().alternar(
+      producto.id,
+    );
+    if (guardado || !context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo guardar el favorito. Revisa tu conexión.'),
+        ),
+      );
   }
 
   Widget _foto() {
