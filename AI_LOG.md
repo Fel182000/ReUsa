@@ -48,19 +48,6 @@ tareas para cada integrante:
     - Preparar encuesta para validación con usuarios.
     Entregable: Favoritos y consejos funcionales.
 
-
-    Integrante 3: Creacion de carrito, guardar favoritos,
-    compartir articulo
-
-    - Favoritos por usuario en Firestore: FavoritosRepository, cambios en
-      FavoritosProvider (guarda y quita en usuarios/{uid}/favoritos, deshace el
-      cambio si falla) y reglas de seguridad nuevas en firestore.rules.
-    - Carrito de compras: ItemCarrito, CarritoProvider, CarritoBadge y
-      CarritoScreen, con el botón para agregar o quitar en el detalle.
-    - Compartir artículo con el paquete share_plus.
-    - Filtros por precio y estado en el catálogo (filtros_catalogo.dart).
-    - Pruebas automáticas actualizadas en test/widget_test.dart.
-
     Verificación (completar): ejecutar flutter pub get y flutter test, y probar
     en el emulador o navegador cada función. Lo generado por la IA se revisa y se
     corrige antes de subirlo al repositorio.
